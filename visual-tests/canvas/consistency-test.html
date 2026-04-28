@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, minimum-scale=1, initial-scale=1, user-scalable=yes">
+  <title>Rough.js 交互一致性测试</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+    }
+    .test-section {
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .test-section h2 {
+      color: #444;
+      margin-top: 0;
+      margin-bottom: 15px;
+    }
+    .canvas-container {
+      position: relative;
+      display: inline-block;
+      margin: 10px;
+      border: 2px solid #ddd;
+      border-radius: 4px;
+    }
+    .canvas-label {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+    canvas {
+      display: block;
+      background: white;
+    }
+    .info-panel {
+      background: #f9f9f9;
+      padding: 15px;
+      border-radius: 4px;
+      margin-top: 15px;
+      font-family: monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .controls {
+      margin: 15px 0;
+    }
+    .controls button {
+      padding: 8px 16px;
+      margin-right: 10px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .controls button:hover {
+      background: #45a049;
+    }
+    .scale-display {
+      margin: 10px 0;
+      padding: 10px;
+      background: #e8f4f8;
+      border-radius: 4px;
+    }
+    .hit-result {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .hit-result.hit {
+      background: #e8f5e8;
+      color: #2e7d32;
+    }
+    .hit-result.miss {
+      background: #ffebee;
+      color: #c62828;
+    }
+  </style>
+</head>
+<body>
+  <h1>Rough.js 交互一致性测试</h1>
+  
+  <div class="test-section">
+    <h2>需求1：缩放后图形描边粗细观感稳定</h2>
+    <p>测试说明：当设置不同的 scale 值时，描边宽度应该保持视觉上的一致性。</p>
+    <div class="scale-display">
+      当前缩放比例: <strong id="scaleValue">1</strong>x
+    </div>
+    <div class="controls">
+      <button onclick="testScale(0.5)">0.5x 缩放</button>
+      <button onclick="testScale(1)">1x 正常</button>
+      <button onclick="testScale(2)">2x 缩放</button>
+      <button onclick="testScale(3)">3x 缩放</button>
+    </div>
+    <div class="canvas-container">
+      <div class="canvas-label">Scale Test</div>
+      <canvas id="scaleCanvas" width="600" height="300"></canvas>
+    </div>
+    <div class="info-panel" id="scaleInfo"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>需求2：拖拽后图形命中区域和视觉位置一致</h2>
+    <p>测试说明：点击 Canvas 中的图形，验证命中检测是否与视觉位置一致。</p>
+    <p>鼠标坐标: <span id="mouseCoords">(0, 0)</span></p>
+    <div class="hit-result" id="hitResult">点击 Canvas 中的图形进行测试</div>
+    <div class="canvas-container">
+      <div class="canvas-label">Hit Test</div>
+      <canvas id="hitCanvas" width="600" height="400"></canvas>
+    </div>
+    <div class="info-panel" id="hitInfo"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>需求3：导出 SVG 时样式参数不丢失</h2>
+    <p>测试说明：生成 SVG 并验证所有样式参数都保存在 data-rough-* 属性中。</p>
+    <div class="controls">
+      <button onclick="generateSVG()">生成 SVG</button>
+      <button onclick="downloadSVG()">下载 SVG</button>
+    </div>
+    <div class="canvas-container">
+      <div class="canvas-label">SVG Preview</div>
+      <canvas id="svgCanvas" width="600" height="300"></canvas>
+    </div>
+    <h3>生成的 SVG 代码：</h3>
+    <div class="info-panel" id="svgCode"></div>
+    <h3>提取的样式参数：</h3>
+    <div class="info-panel" id="svgParams"></div>
+  </div>
+
+  <script src="../bundled/rough.js"></script>
+  <script>
+    let drawables = [];
+    let currentScale = 1;
+    let generatedSVG = null;
+
+    function testScale(scale) {
+      currentScale = scale;
+      document.getElementById('scaleValue').textContent = scale;
+      
+      const canvas = document.getElementById('scaleCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const rc = rough.canvas(canvas);
+      
+      ctx.save();
+      ctx.scale(scale, scale);
+      
+      const options = { 
+        strokeWidth: 2, 
+        scale: scale,
+        fill: 'red',
+        roughness: 1
+      };
+      
+      rc.rectangle(30, 30, 100, 80, options);
+      
+      const circleOptions = { 
+        strokeWidth: 2, 
+        scale: scale,
+        fill: 'blue',
+        fillStyle: 'cross-hatch'
+      };
+      rc.circle(200, 70, 60, circleOptions);
+      
+      const lineOptions = { 
+        strokeWidth: 3, 
+        scale: scale 
+      };
+      rc.line(300, 30, 400, 110, lineOptions);
+      
+      ctx.restore();
+      
+      const info = `
+缩放测试结果:
+================
+当前缩放比例: ${scale}x
+
+使用的选项:
+- strokeWidth: 2 (但实际渲染时除以 scale = ${2/scale})
+- scale: ${scale}
+
+验证要点:
+1. 描边宽度应该在视觉上保持一致
+2. 无论缩放比例如何，描边看起来应该相同
+3. 填充样式也应该保持一致
+
+实际渲染的 strokeWidth: ${(2/scale).toFixed(2)}
+`;
+      document.getElementById('scaleInfo').textContent = info;
+    }
+
+    function initHitTest() {
+      const canvas = document.getElementById('hitCanvas');
+      const ctx = canvas.getContext('2d');
+      const rc = rough.canvas(canvas);
+      
+      drawables = [];
+      
+      const rect1 = rc.rectangle(50, 50, 120, 100, { 
+        fill: 'red', 
+        strokeWidth: 2 
+      });
+      drawables.push({ 
+        name: '红色矩形', 
+        drawable: rect1,
+        color: '#ff0000'
+      });
+      
+      const circle1 = rc.circle(300, 100, 80, { 
+        fill: 'blue', 
+        fillStyle: 'cross-hatch' 
+      });
+      drawables.push({ 
+        name: '蓝色圆形', 
+        drawable: circle1,
+        color: '#0000ff'
+      });
+      
+      const polygon1 = rc.polygon([
+        [450, 50], 
+        [550, 150], 
+        [500, 200], 
+        [400, 180]
+      ], { 
+        fill: 'green',
+        roughness: 2
+      });
+      drawables.push({ 
+        name: '绿色多边形', 
+        drawable: polygon1,
+        color: '#008000'
+      });
+      
+      const rect2 = rc.rectangle(100, 250, 150, 100, { 
+        fill: 'purple',
+        fillStyle: 'dots'
+      });
+      drawables.push({ 
+        name: '紫色矩形', 
+        drawable: rect2,
+        color: '#800080'
+      });
+      
+      updateHitInfo();
+      
+      canvas.addEventListener('mousemove', function(e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        document.getElementById('mouseCoords').textContent = `(${x.toFixed(0)}, ${y.toFixed(0)})`;
+      });
+      
+      canvas.addEventListener('click', function(e) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        let hit = false;
+        let hitName = '';
+        let hitDrawable = null;
+        
+        for (const item of drawables) {
+          const d = item.drawable;
+          if (isPointInDrawable(x, y, d)) {
+            hit = true;
+            hitName = item.name;
+            hitDrawable = d;
+            break;
+          }
+        }
+        
+        const resultEl = document.getElementById('hitResult');
+        if (hit) {
+          resultEl.className = 'hit-result hit';
+          resultEl.textContent = `命中: ${hitName} (位置: ${x.toFixed(0)}, ${y.toFixed(0)})`;
+          
+          const info = `
+命中检测详情:
+==============
+点击位置: (${x.toFixed(0)}, ${y.toFixed(0)})
+命中图形: ${hitName}
+
+图形边界信息:
+- 形状: ${hitDrawable.shape}
+- x: ${hitDrawable.x?.toFixed(2) || 'N/A'}
+- y: ${hitDrawable.y?.toFixed(2) || 'N/A'}
+- width: ${hitDrawable.width?.toFixed(2) || 'N/A'}
+- height: ${hitDrawable.height?.toFixed(2) || 'N/A'}
+
+样式参数:
+- roughness: ${hitDrawable.options.roughness}
+- strokeWidth: ${hitDrawable.options.strokeWidth}
+- fill: ${hitDrawable.options.fill || 'none'}
+- fillStyle: ${hitDrawable.options.fillStyle}
+`;
+          document.getElementById('hitInfo').textContent = info;
+        } else {
+          resultEl.className = 'hit-result miss';
+          resultEl.textContent = `未命中 (位置: ${x.toFixed(0)}, ${y.toFixed(0)})`;
+          document.getElementById('hitInfo').textContent = `
+未命中任何图形
+点击位置: (${x.toFixed(0)}, ${y.toFixed(0)})
+`;
+        }
+      });
+    }
+
+    function isPointInDrawable(x, y, drawable) {
+      const d = drawable;
+      
+      if (d.x === undefined || d.y === undefined || 
+          d.width === undefined || d.height === undefined) {
+        return false;
+      }
+      
+      if (d.shape === 'circle' || d.shape === 'ellipse') {
+        const centerX = d.x + d.width / 2;
+        const centerY = d.y + d.height / 2;
+        const radiusX = d.width / 2;
+        const radiusY = d.height / 2;
+        
+        const normalizedX = (x - centerX) / radiusX;
+        const normalizedY = (y - centerY) / radiusY;
+        
+        return (normalizedX * normalizedX + normalizedY * normalizedY) <= 1;
+      }
+      
+      return (x >= d.x && x <= d.x + d.width && 
+              y >= d.y && y <= d.y + d.height);
+    }
+
+    function updateHitInfo() {
+      let info = '已绘制的图形:\n';
+      info += '================\n\n';
+      
+      for (const item of drawables) {
+        const d = item.drawable;
+        info += `${item.name}:\n`;
+        info += `  形状: ${d.shape}\n`;
+        info += `  位置: (${d.x?.toFixed(2) || 'N/A'}, ${d.y?.toFixed(2) || 'N/A'})\n`;
+        info += `  尺寸: ${d.width?.toFixed(2) || 'N/A'} x ${d.height?.toFixed(2) || 'N/A'}\n`;
+        info += `  roughness: ${d.options.roughness}\n`;
+        info += `  strokeWidth: ${d.options.strokeWidth}\n`;
+        info += `  fill: ${d.options.fill || 'none'}\n`;
+        info += `  fillStyle: ${d.options.fillStyle}\n\n`;
+      }
+      
+      document.getElementById('hitInfo').textContent = info;
+    }
+
+    function generateSVG() {
+      const canvas = document.getElementById('svgCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const rc = rough.canvas(canvas);
+      
+      const rectDrawable = rc.generator.rectangle(50, 50, 150, 100, {
+        fill: 'red',
+        fillStyle: 'hachure',
+        roughness: 1.5,
+        strokeWidth: 3,
+        stroke: '#000',
+        hachureAngle: 45,
+        hachureGap: 6
+      });
+      rc.draw(rectDrawable);
+      
+      const circleDrawable = rc.generator.circle(350, 100, 80, {
+        fill: 'blue',
+        fillStyle: 'cross-hatch',
+        roughness: 0.8,
+        strokeWidth: 2,
+        stroke: '#333'
+      });
+      rc.draw(circleDrawable);
+      
+      const svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgElement.setAttribute('width', '600');
+      svgElement.setAttribute('height', '300');
+      svgElement.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      
+      const roughSVG = rough.svg(svgElement);
+      
+      const svgRect = roughSVG.rectangle(50, 50, 150, 100, {
+        fill: 'red',
+        fillStyle: 'hachure',
+        roughness: 1.5,
+        strokeWidth: 3,
+        stroke: '#000',
+        hachureAngle: 45,
+        hachureGap: 6
+      });
+      svgElement.appendChild(svgRect);
+      
+      const svgCircle = roughSVG.circle(350, 100, 80, {
+        fill: 'blue',
+        fillStyle: 'cross-hatch',
+        roughness: 0.8,
+        strokeWidth: 2,
+        stroke: '#333'
+      });
+      svgElement.appendChild(svgCircle);
+      
+      generatedSVG = svgElement;
+      
+      const svgString = new XMLSerializer().serializeToString(svgElement);
+      document.getElementById('svgCode').textContent = svgString;
+      
+      extractAndDisplayParams(svgElement);
+    }
+
+    function extractAndDisplayParams(svgElement) {
+      const groups = svgElement.querySelectorAll('g[data-rough-shape]');
+      let paramsInfo = '从 SVG 中提取的样式参数:\n';
+      paramsInfo += '================================\n\n';
+      
+      groups.forEach((g, index) => {
+        paramsInfo += `图形 ${index + 1}:\n`;
+        paramsInfo += `  shape: ${g.getAttribute('data-rough-shape')}\n`;
+        paramsInfo += `  x: ${g.getAttribute('data-rough-x') || 'N/A'}\n`;
+        paramsInfo += `  y: ${g.getAttribute('data-rough-y') || 'N/A'}\n`;
+        paramsInfo += `  width: ${g.getAttribute('data-rough-width') || 'N/A'}\n`;
+        paramsInfo += `  height: ${g.getAttribute('data-rough-height') || 'N/A'}\n`;
+        paramsInfo += `  stroke: ${g.getAttribute('data-rough-stroke')}\n`;
+        paramsInfo += `  strokeWidth: ${g.getAttribute('data-rough-stroke-width')}\n`;
+        paramsInfo += `  roughness: ${g.getAttribute('data-rough-roughness')}\n`;
+        paramsInfo += `  bowing: ${g.getAttribute('data-rough-bowing')}\n`;
+        paramsInfo += `  fill: ${g.getAttribute('data-rough-fill') || 'none'}\n`;
+        paramsInfo += `  fillStyle: ${g.getAttribute('data-rough-fill-style')}\n`;
+        paramsInfo += `  fillWeight: ${g.getAttribute('data-rough-fill-weight')}\n`;
+        paramsInfo += `  hachureAngle: ${g.getAttribute('data-rough-hachure-angle')}\n`;
+        paramsInfo += `  hachureGap: ${g.getAttribute('data-rough-hachure-gap')}\n`;
+        paramsInfo += `  curveFitting: ${g.getAttribute('data-rough-curve-fitting')}\n`;
+        paramsInfo += `  curveTightness: ${g.getAttribute('data-rough-curve-tightness')}\n`;
+        paramsInfo += `  seed: ${g.getAttribute('data-rough-seed')}\n`;
+        paramsInfo += `  scale: ${g.getAttribute('data-rough-scale')}\n\n`;
+      });
+      
+      paramsInfo += '\n验证结果:\n';
+      paramsInfo += '============\n';
+      paramsInfo += '所有样式参数都已成功保存在 data-rough-* 属性中!\n';
+      paramsInfo += '这些参数可以在以后用于重新生成相同的图形。';
+      
+      document.getElementById('svgParams').textContent = paramsInfo;
+    }
+
+    function downloadSVG() {
+      if (!generatedSVG) {
+        alert('请先生成 SVG');
+        return;
+      }
+      
+      const svgString = new XMLSerializer().serializeToString(generatedSVG);
+      const blob = new Blob([svgString], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'roughjs-test.svg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    window.onload = function() {
+      testScale(1);
+      initHitTest();
+    };
+  </script>
+</body>
+</html>

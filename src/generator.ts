@@ -32,6 +32,7 @@ export class RoughGenerator {
     disableMultiStrokeFill: false,
     preserveVertices: false,
     fillShapeRoughnessGain: 0.8,
+    scale: 1,
   };
 
   constructor(config?: Config) {
@@ -49,13 +50,22 @@ export class RoughGenerator {
     return options ? Object.assign({}, this.defaultOptions, options) : this.defaultOptions;
   }
 
-  private _d(shape: string, sets: OpSet[], options: ResolvedOptions): Drawable {
-    return { shape, sets: sets || [], options: options || this.defaultOptions };
+  private _d(shape: string, sets: OpSet[], options: ResolvedOptions, x?: number, y?: number, width?: number, height?: number): Drawable {
+    const d: Drawable = { shape, sets: sets || [], options: options || this.defaultOptions };
+    if (x !== undefined) d.x = x;
+    if (y !== undefined) d.y = y;
+    if (width !== undefined) d.width = width;
+    if (height !== undefined) d.height = height;
+    return d;
   }
 
   line(x1: number, y1: number, x2: number, y2: number, options?: Options): Drawable {
     const o = this._o(options);
-    return this._d('line', [line(x1, y1, x2, y2, o)], o);
+    const minX = Math.min(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxX = Math.max(x1, x2);
+    const maxY = Math.max(y1, y2);
+    return this._d('line', [line(x1, y1, x2, y2, o)], o, minX, minY, maxX - minX, maxY - minY);
   }
 
   rectangle(x: number, y: number, width: number, height: number, options?: Options): Drawable {
@@ -73,7 +83,7 @@ export class RoughGenerator {
     if (o.stroke !== NOS) {
       paths.push(outline);
     }
-    return this._d('rectangle', paths, o);
+    return this._d('rectangle', paths, o, x, y, width, height);
   }
 
   ellipse(x: number, y: number, width: number, height: number, options?: Options): Drawable {
@@ -93,7 +103,7 @@ export class RoughGenerator {
     if (o.stroke !== NOS) {
       paths.push(ellipseResponse.opset);
     }
-    return this._d('ellipse', paths, o);
+    return this._d('ellipse', paths, o, x - width / 2, y - height / 2, width, height);
   }
 
   circle(x: number, y: number, diameter: number, options?: Options): Drawable {
@@ -104,7 +114,14 @@ export class RoughGenerator {
 
   linearPath(points: Point[], options?: Options): Drawable {
     const o = this._o(options);
-    return this._d('linearPath', [linearPath(points, false, o)], o);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points) {
+      minX = Math.min(minX, p[0]);
+      minY = Math.min(minY, p[1]);
+      maxX = Math.max(maxX, p[0]);
+      maxY = Math.max(maxY, p[1]);
+    }
+    return this._d('linearPath', [linearPath(points, false, o)], o, minX, minY, maxX - minX, maxY - minY);
   }
 
   arc(x: number, y: number, width: number, height: number, start: number, stop: number, closed: boolean = false, options?: Options): Drawable {
@@ -125,13 +142,29 @@ export class RoughGenerator {
     if (o.stroke !== NOS) {
       paths.push(outline);
     }
-    return this._d('arc', paths, o);
+    return this._d('arc', paths, o, x - width / 2, y - height / 2, width, height);
   }
 
   curve(points: Point[] | Point[][], options?: Options): Drawable {
     const o = this._o(options);
     const paths: OpSet[] = [];
     const outline = curve(points, o);
+    
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const inputPoints = points;
+    if (inputPoints.length) {
+      const p1 = inputPoints[0];
+      const pointsList = (typeof p1[0] === 'number') ? [inputPoints as Point[]] : inputPoints as Point[][];
+      for (const pts of pointsList) {
+        for (const p of pts) {
+          minX = Math.min(minX, p[0]);
+          minY = Math.min(minY, p[1]);
+          maxX = Math.max(maxX, p[0]);
+          maxY = Math.max(maxY, p[1]);
+        }
+      }
+    }
+    
     if (o.fill && o.fill !== NOS) {
       if (o.fillStyle === 'solid') {
         const fillShape = curve(points, { ...o, disableMultiStroke: true, roughness: o.roughness ? (o.roughness + o.fillShapeRoughnessGain) : 0 });
@@ -141,22 +174,21 @@ export class RoughGenerator {
         });
       } else {
         const polyPoints: Point[] = [];
-        const inputPoints = points;
         if (inputPoints.length) {
           const p1 = inputPoints[0];
           const pointsList = (typeof p1[0] === 'number') ? [inputPoints as Point[]] : inputPoints as Point[][];
-          for (const points of pointsList) {
-            if (points.length < 3) {
-              polyPoints.push(...points);
-            } else if (points.length === 3) {
+          for (const pts of pointsList) {
+            if (pts.length < 3) {
+              polyPoints.push(...pts);
+            } else if (pts.length === 3) {
               polyPoints.push(...pointsOnBezierCurves(curveToBezier([
-                points[0],
-                points[0],
-                points[1],
-                points[2],
+                pts[0],
+                pts[0],
+                pts[1],
+                pts[2],
               ]), 10, (1 + o.roughness) / 2));
             } else {
-              polyPoints.push(...pointsOnBezierCurves(curveToBezier(points), 10, (1 + o.roughness) / 2));
+              polyPoints.push(...pointsOnBezierCurves(curveToBezier(pts), 10, (1 + o.roughness) / 2));
             }
           }
         }
@@ -168,13 +200,22 @@ export class RoughGenerator {
     if (o.stroke !== NOS) {
       paths.push(outline);
     }
-    return this._d('curve', paths, o);
+    return this._d('curve', paths, o, minX, minY, maxX - minX, maxY - minY);
   }
 
   polygon(points: Point[], options?: Options): Drawable {
     const o = this._o(options);
     const paths: OpSet[] = [];
     const outline = linearPath(points, true, o);
+    
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points) {
+      minX = Math.min(minX, p[0]);
+      minY = Math.min(minY, p[1]);
+      maxX = Math.max(maxX, p[0]);
+      maxY = Math.max(maxY, p[1]);
+    }
+    
     if (o.fill) {
       if (o.fillStyle === 'solid') {
         paths.push(solidFillPolygon([points], o));
@@ -185,7 +226,7 @@ export class RoughGenerator {
     if (o.stroke !== NOS) {
       paths.push(outline);
     }
-    return this._d('polygon', paths, o);
+    return this._d('polygon', paths, o, minX, minY, maxX - minX, maxY - minY);
   }
 
   path(d: string, options?: Options): Drawable {
@@ -202,6 +243,16 @@ export class RoughGenerator {
     const distance = simplified ? (4 - 4 * (o.simplification || 1)) : ((1 + o.roughness) / 2);
     const sets = pointsOnPath(d, 1, distance);
     const shape = svgPath(d, o);
+    
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const set of sets) {
+      for (const p of set) {
+        minX = Math.min(minX, p[0]);
+        minY = Math.min(minY, p[1]);
+        maxX = Math.max(maxX, p[0]);
+        maxY = Math.max(maxY, p[1]);
+      }
+    }
 
     if (hasFill) {
       if (o.fillStyle === 'solid') {
@@ -228,7 +279,7 @@ export class RoughGenerator {
       }
     }
 
-    return this._d('path', paths, o);
+    return this._d('path', paths, o, minX, minY, maxX - minX, maxY - minY);
   }
 
   opsToPath(drawing: OpSet, fixedDecimals?: number): string {
