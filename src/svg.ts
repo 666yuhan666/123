@@ -14,8 +14,36 @@ export class RoughSVG {
   draw(drawable: Drawable): SVGGElement {
     const sets = drawable.sets || [];
     const o = drawable.options || this.getDefaultOptions();
+    const scale = o.scale || 1;
     const doc = this.svg.ownerDocument || window.document;
     const g = doc.createElementNS(SVGNS, 'g');
+    
+    g.setAttribute('data-rough-shape', drawable.shape);
+    if (drawable.x !== undefined) g.setAttribute('data-rough-x', drawable.x.toString());
+    if (drawable.y !== undefined) g.setAttribute('data-rough-y', drawable.y.toString());
+    if (drawable.width !== undefined) g.setAttribute('data-rough-width', drawable.width.toString());
+    if (drawable.height !== undefined) g.setAttribute('data-rough-height', drawable.height.toString());
+    
+    g.setAttribute('data-rough-stroke', o.stroke);
+    g.setAttribute('data-rough-stroke-width', o.strokeWidth.toString());
+    g.setAttribute('data-rough-roughness', o.roughness.toString());
+    g.setAttribute('data-rough-bowing', o.bowing.toString());
+    if (o.fill) g.setAttribute('data-rough-fill', o.fill);
+    g.setAttribute('data-rough-fill-style', o.fillStyle);
+    g.setAttribute('data-rough-fill-weight', o.fillWeight.toString());
+    g.setAttribute('data-rough-hachure-angle', o.hachureAngle.toString());
+    g.setAttribute('data-rough-hachure-gap', o.hachureGap.toString());
+    g.setAttribute('data-rough-curve-fitting', o.curveFitting.toString());
+    g.setAttribute('data-rough-curve-tightness', o.curveTightness.toString());
+    g.setAttribute('data-rough-curve-step-count', o.curveStepCount.toString());
+    g.setAttribute('data-rough-max-randomness-offset', o.maxRandomnessOffset.toString());
+    g.setAttribute('data-rough-seed', o.seed.toString());
+    g.setAttribute('data-rough-disable-multi-stroke', o.disableMultiStroke.toString());
+    g.setAttribute('data-rough-disable-multi-stroke-fill', o.disableMultiStrokeFill.toString());
+    g.setAttribute('data-rough-preserve-vertices', o.preserveVertices.toString());
+    g.setAttribute('data-rough-fill-shape-roughness-gain', o.fillShapeRoughnessGain.toString());
+    g.setAttribute('data-rough-scale', scale.toString());
+    
     const precision = drawable.options.fixedDecimalPlaceDigits;
     for (const drawing of sets) {
       let path = null;
@@ -24,13 +52,13 @@ export class RoughSVG {
           path = doc.createElementNS(SVGNS, 'path');
           path.setAttribute('d', this.opsToPath(drawing, precision));
           path.setAttribute('stroke', o.stroke);
-          path.setAttribute('stroke-width', o.strokeWidth + '');
+          path.setAttribute('stroke-width', (o.strokeWidth / scale) + '');
           path.setAttribute('fill', 'none');
           if (o.strokeLineDash) {
-            path.setAttribute('stroke-dasharray', o.strokeLineDash.join(' ').trim());
+            path.setAttribute('stroke-dasharray', o.strokeLineDash.map(d => d / scale).join(' ').trim());
           }
           if (o.strokeLineDashOffset) {
-            path.setAttribute('stroke-dashoffset', `${o.strokeLineDashOffset}`);
+            path.setAttribute('stroke-dashoffset', `${o.strokeLineDashOffset / scale}`);
           }
           break;
         }
@@ -46,7 +74,7 @@ export class RoughSVG {
           break;
         }
         case 'fillSketch': {
-          path = this.fillSketch(doc, drawing, o);
+          path = this.fillSketch(doc, drawing, o, scale);
           break;
         }
       }
@@ -57,7 +85,7 @@ export class RoughSVG {
     return g;
   }
 
-  private fillSketch(doc: Document, drawing: OpSet, o: ResolvedOptions): SVGPathElement {
+  private fillSketch(doc: Document, drawing: OpSet, o: ResolvedOptions, scale: number = 1): SVGPathElement {
     let fweight = o.fillWeight;
     if (fweight < 0) {
       fweight = o.strokeWidth / 2;
@@ -65,13 +93,13 @@ export class RoughSVG {
     const path = doc.createElementNS(SVGNS, 'path');
     path.setAttribute('d', this.opsToPath(drawing, o.fixedDecimalPlaceDigits));
     path.setAttribute('stroke', o.fill || '');
-    path.setAttribute('stroke-width', fweight + '');
+    path.setAttribute('stroke-width', (fweight / scale) + '');
     path.setAttribute('fill', 'none');
     if (o.fillLineDash) {
-      path.setAttribute('stroke-dasharray', o.fillLineDash.join(' ').trim());
+      path.setAttribute('stroke-dasharray', o.fillLineDash.map(d => d / scale).join(' ').trim());
     }
     if (o.fillLineDashOffset) {
-      path.setAttribute('stroke-dashoffset', `${o.fillLineDashOffset}`);
+      path.setAttribute('stroke-dashoffset', `${o.fillLineDashOffset / scale}`);
     }
     return path;
   }
