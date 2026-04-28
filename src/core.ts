@@ -40,6 +40,7 @@ export interface Options {
   preserveVertices?: boolean;
   fixedDecimalPlaceDigits?: number;
   fillShapeRoughnessGain?: number;
+  scale?: number;
 }
 
 export interface ResolvedOptions extends Options {
@@ -64,6 +65,7 @@ export interface ResolvedOptions extends Options {
   disableMultiStrokeFill: boolean;
   preserveVertices: boolean;
   fillShapeRoughnessGain: number;
+  scale: number;
 }
 
 export declare type OpType = 'move' | 'bcurveTo' | 'lineTo';
@@ -85,6 +87,10 @@ export interface Drawable {
   shape: string;
   options: ResolvedOptions;
   sets: OpSet[];
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
 }
 
 export interface PathInfo {

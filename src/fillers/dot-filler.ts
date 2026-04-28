@@ -20,12 +20,14 @@ export class DotFiller implements PatternFiller {
     const ops: Op[] = [];
     let gap = o.hachureGap;
     if (gap < 0) {
-      gap = o.strokeWidth * 4;
+      const scale = Math.max(o.scale || 1, 1);
+      gap = (o.strokeWidth / scale) * 4;
     }
     gap = Math.max(gap, 0.1);
     let fweight = o.fillWeight;
     if (fweight < 0) {
-      fweight = o.strokeWidth / 2;
+      const scale = Math.max(o.scale || 1, 1);
+      fweight = (o.strokeWidth / scale) / 2;
     }
     const ro = gap / 4;
     for (const line of lines) {

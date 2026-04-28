@@ -6,7 +6,7 @@
   "module": "bundled/rough.esm.js",
   "types": "bin/rough.d.ts",
   "scripts": {
-    "build": "rm -rf bin && tsc && rollup -c",
+    "build": "if exist bin rd /s /q bin && tsc && rollup -c",
     "lint": "eslint --ext ts src",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

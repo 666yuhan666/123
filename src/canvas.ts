@@ -16,6 +16,7 @@ export class RoughCanvas {
   draw(drawable: Drawable): void {
     const sets = drawable.sets || [];
     const o = drawable.options || this.getDefaultOptions();
+    const scale = o.scale || 1;
     const ctx = this.ctx;
     const precision = drawable.options.fixedDecimalPlaceDigits;
     for (const drawing of sets) {
@@ -23,12 +24,12 @@ export class RoughCanvas {
         case 'path':
           ctx.save();
           ctx.strokeStyle = o.stroke === 'none' ? 'transparent' : o.stroke;
-          ctx.lineWidth = o.strokeWidth;
+          ctx.lineWidth = o.strokeWidth / scale;
           if (o.strokeLineDash) {
-            ctx.setLineDash(o.strokeLineDash);
+            ctx.setLineDash(o.strokeLineDash.map(d => d / scale));
           }
           if (o.strokeLineDashOffset) {
-            ctx.lineDashOffset = o.strokeLineDashOffset;
+            ctx.lineDashOffset = o.strokeLineDashOffset / scale;
           }
           this._drawToContext(ctx, drawing, precision);
           ctx.restore();
@@ -42,26 +43,26 @@ export class RoughCanvas {
           break;
         }
         case 'fillSketch':
-          this.fillSketch(ctx, drawing, o);
+          this.fillSketch(ctx, drawing, o, scale);
           break;
       }
     }
   }
 
-  private fillSketch(ctx: CanvasRenderingContext2D, drawing: OpSet, o: ResolvedOptions) {
+  private fillSketch(ctx: CanvasRenderingContext2D, drawing: OpSet, o: ResolvedOptions, scale: number = 1) {
     let fweight = o.fillWeight;
     if (fweight < 0) {
       fweight = o.strokeWidth / 2;
     }
     ctx.save();
     if (o.fillLineDash) {
-      ctx.setLineDash(o.fillLineDash);
+      ctx.setLineDash(o.fillLineDash.map(d => d / scale));
     }
     if (o.fillLineDashOffset) {
-      ctx.lineDashOffset = o.fillLineDashOffset;
+      ctx.lineDashOffset = o.fillLineDashOffset / scale;
     }
     ctx.strokeStyle = o.fill || '';
-    ctx.lineWidth = fweight;
+    ctx.lineWidth = fweight / scale;
     this._drawToContext(ctx, drawing, o.fixedDecimalPlaceDigits);
     ctx.restore();
   }
