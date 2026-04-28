@@ -44,6 +44,28 @@ export class RoughSVG {
     g.setAttribute('data-rough-fill-shape-roughness-gain', o.fillShapeRoughnessGain.toString());
     g.setAttribute('data-rough-scale', scale.toString());
     
+    if (o.strokeLineDash && o.strokeLineDash.length > 0) {
+      g.setAttribute('data-rough-stroke-line-dash', o.strokeLineDash.join(' '));
+    }
+    if (o.strokeLineDashOffset !== undefined) {
+      g.setAttribute('data-rough-stroke-line-dash-offset', o.strokeLineDashOffset.toString());
+    }
+    if (o.fillLineDash && o.fillLineDash.length > 0) {
+      g.setAttribute('data-rough-fill-line-dash', o.fillLineDash.join(' '));
+    }
+    if (o.fillLineDashOffset !== undefined) {
+      g.setAttribute('data-rough-fill-line-dash-offset', o.fillLineDashOffset.toString());
+    }
+    if (o.simplification !== undefined) {
+      g.setAttribute('data-rough-simplification', o.simplification.toString());
+    }
+    if (o.fixedDecimalPlaceDigits !== undefined) {
+      g.setAttribute('data-rough-fixed-decimal-place-digits', o.fixedDecimalPlaceDigits.toString());
+    }
+    g.setAttribute('data-rough-dash-offset', o.dashOffset.toString());
+    g.setAttribute('data-rough-dash-gap', o.dashGap.toString());
+    g.setAttribute('data-rough-zigzag-offset', o.zigzagOffset.toString());
+    
     const precision = drawable.options.fixedDecimalPlaceDigits;
     for (const drawing of sets) {
       let path = null;

@@ -6,7 +6,8 @@ export function polygonHachureLines(polygonList: Point[][], o: ResolvedOptions):
   const angle = o.hachureAngle + 90;
   let gap = o.hachureGap;
   if (gap < 0) {
-    gap = o.strokeWidth * 4;
+    const scale = Math.max(o.scale || 1, 1);
+    gap = (o.strokeWidth / scale) * 4;
   }
   gap = Math.round(Math.max(gap, 0.1));
   let skipOffset = 1;
