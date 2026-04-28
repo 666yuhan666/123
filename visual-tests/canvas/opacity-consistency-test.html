@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, minimum-scale=1, initial-scale=1, user-scalable=yes">
+  <title>透明度一致性测试</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 20px;
+    }
+    .test-section {
+      background: white;
+      padding: 20px;
+      margin-bottom: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .test-section h2 {
+      color: #444;
+      margin-top: 0;
+      margin-bottom: 15px;
+    }
+    .canvas-container {
+      position: relative;
+      display: inline-block;
+      margin: 10px;
+      border: 2px solid #ddd;
+      border-radius: 4px;
+    }
+    .canvas-label {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+    canvas {
+      display: block;
+      background: white;
+    }
+    .info-panel {
+      background: #f9f9f9;
+      padding: 15px;
+      border-radius: 4px;
+      margin-top: 15px;
+      font-family: monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .controls {
+      margin: 15px 0;
+    }
+    .controls button {
+      padding: 8px 16px;
+      margin-right: 10px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .controls button:hover {
+      background: #45a049;
+    }
+    .controls button.secondary {
+      background: #2196F3;
+    }
+    .controls button.secondary:hover {
+      background: #1976D2;
+    }
+    .scale-display {
+      margin: 10px 0;
+      padding: 10px;
+      background: #e8f4f8;
+      border-radius: 4px;
+    }
+    .warning {
+      background: #fff3e0;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+      border-left: 4px solid #ff9800;
+    }
+    .success {
+      background: #e8f5e8;
+      padding: 10px;
+      border-radius: 4px;
+      margin: 10px 0;
+      border-left: 4px solid #4CAF50;
+    }
+  </style>
+</head>
+<body>
+  <h1>透明度一致性测试</h1>
+  
+  <div class="test-section">
+    <h2>测试1：连续缩放后填充透明度对比</h2>
+    <p>测试场景：在不同 scale 下绘制相同的图形，然后导出 SVG 对比</p>
+    
+    <div class="warning">
+      <strong>注意：</strong>以下测试展示了两种不同的缩放方式：
+      <br>1. 使用 options.scale 选项（推荐方式）
+      <br>2. 手动修改 ctx.scale()（不推荐，可能导致不一致）
+    </div>
+    
+    <div class="controls">
+      <button onclick="testRecommendedWay()">使用推荐方式（options.scale）</button>
+      <button onclick="testNotRecommendedWay()">使用不推荐方式（ctx.scale）</button>
+      <button onclick="clearCanvases()">清除所有画布</button>
+    </div>
+    
+    <div style="margin-top: 20px;">
+      <div class="canvas-container">
+        <div class="canvas-label">Scale 1x (推荐)</div>
+        <canvas id="canvasRec1" width="250" height="200"></canvas>
+      </div>
+      <div class="canvas-container">
+        <div class="canvas-label">Scale 2x (推荐)</div>
+        <canvas id="canvasRec2" width="250" height="200"></canvas>
+      </div>
+      <div class="canvas-container">
+        <div class="canvas-label">Scale 1x (不推荐)</div>
+        <canvas id="canvasNotRec1" width="250" height="200"></canvas>
+      </div>
+      <div class="canvas-container">
+        <div class="canvas-label">Scale 2x (不推荐)</div>
+        <canvas id="canvasNotRec2" width="250" height="200"></canvas>
+      </div>
+    </div>
+    
+    <div class="controls" style="margin-top: 20px;">
+      <button class="secondary" onclick="exportSVGRec()">导出推荐方式的 SVG</button>
+      <button class="secondary" onclick="exportSVGNotRec()">导出不推荐方式的 SVG</button>
+    </div>
+    
+    <h3>推荐方式导出的 SVG：</h3>
+    <div class="info-panel" id="svgRec"></div>
+    
+    <h3>不推荐方式导出的 SVG：</h3>
+    <div class="info-panel" id="svgNotRec"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>测试2：透明度（RGBA 颜色）一致性</h2>
+    <p>测试场景：使用 RGBA 颜色绘制图形，验证 Canvas 和 SVG 的一致性</p>
+    
+    <div class="controls">
+      <button onclick="testRGBAOpacity()">测试 RGBA 透明度</button>
+      <button onclick="testGlobalAlpha()">测试 globalAlpha（不推荐）</button>
+    </div>
+    
+    <div class="canvas-container">
+      <div class="canvas-label">RGBA 透明度</div>
+      <canvas id="canvasRGBA" width="250" height="200"></canvas>
+    </div>
+    <div class="canvas-container">
+      <div class="canvas-label">globalAlpha</div>
+      <canvas id="canvasGlobalAlpha" width="250" height="200"></canvas>
+    </div>
+    
+    <div class="controls" style="margin-top: 20px;">
+      <button class="secondary" onclick="exportSVGAlpha()">导出 SVG</button>
+    </div>
+    
+    <h3>RGBA 透明度导出的 SVG：</h3>
+    <div class="info-panel" id="svgAlpha"></div>
+  </div>
+
+  <div class="test-section">
+    <h2>测试3：填充线条密度一致性</h2>
+    <p>测试场景：验证在不同 scale 下，填充线条（hachure, cross-hatch 等）的视觉一致性</p>
+    
+    <div class="controls">
+      <button onclick="testFillDensity()">测试填充线条密度</button>
+    </div>
+    
+    <div class="canvas-container">
+      <div class="canvas-label">Scale 1x</div>
+      <canvas id="canvasDensity1" width="250" height="200"></canvas>
+    </div>
+    <div class="canvas-container">
+      <div class="canvas-label">Scale 2x</div>
+      <canvas id="canvasDensity2" width="250" height="200"></canvas>
+    </div>
+    <div class="canvas-container">
+      <div class="canvas-label">Scale 3x</div>
+      <canvas id="canvasDensity3" width="250" height="200"></canvas>
+    </div>
+  </div>
+
+  <div class="test-section">
+    <h2>问题分析与解决方案</h2>
+    
+    <div class="success">
+      <strong>推荐的使用方式：</strong>
+      <pre>// 正确方式：使用 options.scale 选项
+rc.rectangle(50, 50, 100, 80, {
+  strokeWidth: 2,
+  scale: 2,  // 描边宽度会自动调整为 2/2 = 1
+  fill: 'red'
+});</pre>
+      <p>优点：Canvas 渲染和 SVG 导出都会使用相同的 scale，确保一致性</p>
+    </div>
+    
+    <div class="warning">
+      <strong>不推荐的使用方式：</strong>
+      <pre>// 错误方式：手动修改 ctx.scale()
+ctx.save();
+ctx.scale(2, 2);
+rc.rectangle(50, 50, 100, 80, {
+  strokeWidth: 2,  // 描边宽度会被 Canvas 缩放，视觉上变成 4
+  fill: 'red'
+});
+ctx.restore();</pre>
+      <p>缺点：Canvas 中描边会被放大，但 SVG 导出时会使用原始的 strokeWidth=2，导致不一致</p>
+    </div>
+    
+    <div class="warning">
+      <strong>关于透明度的注意事项：</strong>
+      <pre>// 推荐：在颜色中使用透明度
+rc.rectangle(50, 50, 100, 80, {
+  fill: 'rgba(255, 0, 0, 0.5)'  // 半透明红色
+});
+
+// 不推荐：使用 ctx.globalAlpha
+ctx.globalAlpha = 0.5;  // 这会影响所有后续绘制
+rc.rectangle(50, 50, 100, 80, { fill: 'red' });
+ctx.globalAlpha = 1;  // 需要手动恢复</pre>
+      <p>原因：ctx.globalAlpha 是 Canvas 上下文状态，不会被保存到 Drawable 或 SVG 中</p>
+    </div>
+  </div>
+
+  <script src="../bundled/rough.js"></script>
+  <script>
+    function clearCanvases() {
+      const canvases = document.querySelectorAll('canvas');
+      canvases.forEach(canvas => {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      });
+    }
+
+    function testRecommendedWay() {
+      clearCanvases();
+      
+      const canvas1 = document.getElementById('canvasRec1');
+      const rc1 = rough.canvas(canvas1);
+      rc1.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2,
+        scale: 1
+      });
+      rc1.circle(110, 150, 50, {
+        fill: 'rgba(0, 0, 255, 0.7)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2,
+        scale: 1
+      });
+      
+      const canvas2 = document.getElementById('canvasRec2');
+      const rc2 = rough.canvas(canvas2);
+      
+      const ctx2 = canvas2.getContext('2d');
+      ctx2.save();
+      ctx2.scale(2, 2);
+      
+      rc2.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2,
+        scale: 2
+      });
+      rc2.circle(110, 150, 50, {
+        fill: 'rgba(0, 0, 255, 0.7)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2,
+        scale: 2
+      });
+      
+      ctx2.restore();
+      
+      document.getElementById('svgRec').textContent = 
+        '推荐方式：\n' +
+        '- Scale 1x: strokeWidth=2, scale=1 → 实际渲染 strokeWidth=2/1=2\n' +
+        '- Scale 2x: strokeWidth=2, scale=2 → 实际渲染 strokeWidth=2/2=1\n' +
+        '\n' +
+        '关键点：options.scale 确保了描边宽度的视觉一致性\n' +
+        '注意：Canvas 被 ctx.scale(2,2) 缩放，但 options.scale=2 确保了描边粗细看起来相同';
+    }
+
+    function testNotRecommendedWay() {
+      clearCanvases();
+      
+      const canvas1 = document.getElementById('canvasNotRec1');
+      const rc1 = rough.canvas(canvas1);
+      rc1.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2
+      });
+      rc1.circle(110, 150, 50, {
+        fill: 'rgba(0, 0, 255, 0.7)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2
+      });
+      
+      const canvas2 = document.getElementById('canvasNotRec2');
+      const rc2 = rough.canvas(canvas2);
+      
+      const ctx2 = canvas2.getContext('2d');
+      ctx2.save();
+      ctx2.scale(2, 2);
+      
+      rc2.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2  // 没有设置 scale，会被 Canvas 缩放
+      });
+      rc2.circle(110, 150, 50, {
+        fill: 'rgba(0, 0, 255, 0.7)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2
+      });
+      
+      ctx2.restore();
+      
+      document.getElementById('svgNotRec').textContent = 
+        '不推荐方式：\n' +
+        '- Scale 1x: strokeWidth=2, 无 scale 选项 → 实际渲染 strokeWidth=2\n' +
+        '- Scale 2x: strokeWidth=2, 无 scale 选项，但 ctx.scale(2,2) → 实际渲染 strokeWidth=2*2=4\n' +
+        '\n' +
+        '问题点：\n' +
+        '- Canvas 中描边会被 ctx.scale() 放大，视觉上更粗\n' +
+        '- 但 SVG 导出时会使用原始的 strokeWidth=2\n' +
+        '- 导致 Canvas 显示和 SVG 导出不一致';
+    }
+
+    function exportSVGRec() {
+      const svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgElement.setAttribute('width', '250');
+      svgElement.setAttribute('height', '200');
+      svgElement.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      
+      const roughSVG = rough.svg(svgElement);
+      
+      const rectG = roughSVG.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2,
+        scale: 2
+      });
+      svgElement.appendChild(rectG);
+      
+      const circleG = roughSVG.circle(110, 150, 50, {
+        fill: 'rgba(0, 0, 255, 0.7)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2,
+        scale: 2
+      });
+      svgElement.appendChild(circleG);
+      
+      const svgString = new XMLSerializer().serializeToString(svgElement);
+      document.getElementById('svgRec').textContent = 
+        '推荐方式 - 导出的 SVG (scale=2):\n\n' +
+        svgString + '\n\n' +
+        '关键点：\n' +
+        '- stroke-width="1" (2 / 2 = 1)\n' +
+        '- data-rough-stroke-width="2" (原始值)\n' +
+        '- data-rough-scale="2" (scale 值)\n' +
+        '- 这样可以在恢复时重新计算正确的 stroke-width';
+    }
+
+    function exportSVGNotRec() {
+      const svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgElement.setAttribute('width', '250');
+      svgElement.setAttribute('height', '200');
+      svgElement.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      
+      const roughSVG = rough.svg(svgElement);
+      
+      const rectG = roughSVG.rectangle(30, 30, 150, 100, {
+        fill: 'rgba(255, 0, 0, 0.7)',
+        fillStyle: 'hachure',
+        strokeWidth: 2
+      });
+      svgElement.appendChild(rectG);
+      
+      const svgString = new XMLSerializer().serializeToString(svgElement);
+      document.getElementById('svgNotRec').textContent = 
+        '不推荐方式 - 导出的 SVG (无 scale):\n\n' +
+        svgString + '\n\n' +
+        '问题点：\n' +
+        '- stroke-width="2" (与 Canvas 中显示的 4 不一致)\n' +
+        '- 没有 data-rough-scale 属性\n' +
+        '- 无法知道原始的缩放比例';
+    }
+
+    function testRGBAOpacity() {
+      const canvas = document.getElementById('canvasRGBA');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const rc = rough.canvas(canvas);
+      
+      rc.rectangle(30, 30, 80, 60, {
+        fill: 'rgba(255, 0, 0, 0.5)',
+        fillStyle: 'solid',
+        strokeWidth: 2
+      });
+      
+      rc.rectangle(70, 50, 80, 60, {
+        fill: 'rgba(0, 255, 0, 0.5)',
+        fillStyle: 'hachure',
+        strokeWidth: 2
+      });
+      
+      rc.circle(170, 100, 40, {
+        fill: 'rgba(0, 0, 255, 0.3)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2
+      });
+    }
+
+    function testGlobalAlpha() {
+      const canvas = document.getElementById('canvasGlobalAlpha');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      const rc = rough.canvas(canvas);
+      
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      
+      rc.rectangle(30, 30, 80, 60, {
+        fill: 'red',
+        fillStyle: 'solid',
+        strokeWidth: 2
+      });
+      
+      rc.rectangle(70, 50, 80, 60, {
+        fill: 'green',
+        fillStyle: 'hachure',
+        strokeWidth: 2
+      });
+      
+      ctx.globalAlpha = 0.3;
+      
+      rc.circle(170, 100, 40, {
+        fill: 'blue',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2
+      });
+      
+      ctx.restore();
+      
+      document.getElementById('svgAlpha').textContent = 
+        '注意：globalAlpha 方式的问题：\n\n' +
+        '- Canvas 中显示的是半透明的\n' +
+        '- 但导出 SVG 时，颜色是 "red", "green", "blue"\n' +
+        '- 没有透明度信息（globalAlpha 是 Canvas 上下文状态）\n' +
+        '\n' +
+        '解决方案：\n' +
+        '使用 RGBA 颜色而不是 globalAlpha：\n' +
+        'fill: "rgba(255, 0, 0, 0.5)" 而不是 fill: "red" + globalAlpha: 0.5';
+    }
+
+    function exportSVGAlpha() {
+      const svgElement = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgElement.setAttribute('width', '250');
+      svgElement.setAttribute('height', '200');
+      svgElement.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      
+      const roughSVG = rough.svg(svgElement);
+      
+      const rect1 = roughSVG.rectangle(30, 30, 80, 60, {
+        fill: 'rgba(255, 0, 0, 0.5)',
+        fillStyle: 'solid',
+        strokeWidth: 2
+      });
+      svgElement.appendChild(rect1);
+      
+      const rect2 = roughSVG.rectangle(70, 50, 80, 60, {
+        fill: 'rgba(0, 255, 0, 0.5)',
+        fillStyle: 'hachure',
+        strokeWidth: 2
+      });
+      svgElement.appendChild(rect2);
+      
+      const circle = roughSVG.circle(170, 100, 40, {
+        fill: 'rgba(0, 0, 255, 0.3)',
+        fillStyle: 'cross-hatch',
+        strokeWidth: 2
+      });
+      svgElement.appendChild(circle);
+      
+      const svgString = new XMLSerializer().serializeToString(svgElement);
+      document.getElementById('svgAlpha').textContent = 
+        'RGBA 方式 - 导出的 SVG:\n\n' +
+        svgString + '\n\n' +
+        '关键点：\n' +
+        '- fill="rgba(255, 0, 0, 0.5)" - 透明度信息保存在颜色中\n' +
+        '- data-rough-fill="rgba(255, 0, 0, 0.5)" - 也保存在 data 属性中\n' +
+        '- 这样 Canvas 和 SVG 的显示是一致的';
+    }
+
+    function testFillDensity() {
+      const canvases = [
+        { id: 'canvasDensity1', scale: 1 },
+        { id: 'canvasDensity2', scale: 2 },
+        { id: 'canvasDensity3', scale: 3 }
+      ];
+      
+      canvases.forEach(({ id, scale }) => {
+        const canvas = document.getElementById(id);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const rc = rough.canvas(canvas);
+        
+        ctx.save();
+        ctx.scale(scale, scale);
+        
+        rc.rectangle(30, 30, 80, 60, {
+          fill: 'red',
+          fillStyle: 'hachure',
+          hachureGap: 8,
+          fillWeight: 2,
+          strokeWidth: 2,
+          scale: scale
+        });
+        
+        rc.rectangle(130, 30, 80, 60, {
+          fill: 'blue',
+          fillStyle: 'cross-hatch',
+          hachureGap: 10,
+          fillWeight: 2,
+          strokeWidth: 2,
+          scale: scale
+        });
+        
+        ctx.restore();
+      });
+    }
+
+    window.onload = function() {
+      testRecommendedWay();
+      testRGBAOpacity();
+      testFillDensity();
+    };
+  </script>
+</body>
+</html>
